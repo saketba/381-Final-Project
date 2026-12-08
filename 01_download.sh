@@ -34,3 +34,31 @@ get_day() {
     rm -f $file.tmp
     echo "$day: FAILED"
 }
+
+# loop over 2025, 5 downloads at a time
+for i in $(seq 0 364); do
+    day=$(date -d "2025-01-01 + $i days" +%F)
+    if [ ! -e data/days/$day.csv ]; then
+        get_day $day &
+    fi
+    if [ $((i % 5)) -eq 4 ]; then
+        wait
+    fi
+done
+wait
+
+# Stop if any day fails, so we never combine an incomplete year
+done_days=$(ls data/days/*.csv | wc -l)
+if [ $done_days -lt 365 ]; then
+    echo "Only $done_days of 365 days downloaded. Run the script again to get the rest."
+    exit 1
+fi
+
+# Combine: header from the first file, then every file without its header
+head -n 1 $(ls data/days/*.csv | head -n 1) > data/nyc311_2025.csv
+for f in data/days/*.csv; do
+    tail -n +2 $f >> data/nyc311_2025.csv
+done
+
+echo "Total rows: $(($(wc -l < data/nyc311_2025.csv) - 1))"
+ls -lh data/nyc311_2025.csv
